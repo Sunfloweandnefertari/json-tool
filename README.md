@@ -12,6 +12,12 @@
 - **差异对比**：两侧输入自动格式化后逐行对比，新增 / 删除行红绿标色，并统计增删行数
 - **贴心细节**：一键复制结果、内置示例数据、输入自动保存（localStorage）、`Ctrl+Enter` 快捷格式化
 
+## 🚀 在线体验
+
+👉 点击打开：<https://sunfloweandnefertari.github.io/json-tool/>
+
+部署在 GitHub Pages，打开即用，无需安装。
+
 ## 🚀 使用
 
 - **方式一**：直接双击 `index.html` 在浏览器打开
