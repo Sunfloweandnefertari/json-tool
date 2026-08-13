@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JSON 工具箱 · 格式化 / 压缩 / 对比</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{--acc:#ffd166;--bg:#0e0e11;--card:#141418;--line:#232329;--text:#eee;--dim:#8a8a96}
+  body{min-height:100vh;background:var(--bg);color:var(--text);
+    font-family:"Inter","PingFang SC","Microsoft YaHei",system-ui,sans-serif;padding:40px 24px 60px}
+  .wrap{max-width:1060px;margin:0 auto}
+  header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;margin-bottom:26px}
+  .brand{display:flex;align-items:center;gap:12px;font-weight:600;letter-spacing:.16em;font-size:13px}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--acc);box-shadow:0 0 14px 3px var(--acc)}
+  .sub{font-size:26px;font-weight:200;letter-spacing:-.01em}
+  .tabs{display:flex;gap:6px;background:#141418;border:1px solid var(--line);padding:5px;border-radius:999px;width:fit-content;flex-wrap:wrap}
+  .tabs button{border:0;background:transparent;color:var(--dim);font:inherit;font-size:13px;padding:9px 20px;border-radius:999px;cursor:pointer;transition:.3s}
+  .tabs button:hover{color:#fff}
+  .tabs button.on{background:var(--acc);color:#0e0e11;font-weight:600}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+  .card+.card{margin-top:14px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .btn{border:1px solid #33333d;background:#1b1b21;color:#ddd;font:inherit;font-size:13px;padding:9px 16px;border-radius:10px;cursor:pointer;transition:.25s}
+  .btn:hover{border-color:#4a4a56;background:#22222a}
+  .btn.acc{background:var(--acc);border-color:var(--acc);color:#0e0e11;font-weight:600}
+  .btn.acc:hover{filter:brightness(1.08)}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  textarea{width:100%;min-height:280px;resize:vertical;background:#0b0b0e;border:1px solid var(--line);
+    border-radius:12px;color:#d8d8de;font:13px/1.65 "JetBrains Mono","Cascadia Code",Consolas,monospace;
+    padding:14px;margin-top:12px;outline:none}
+  textarea:focus{border-color:var(--acc)}
+  pre{width:100%;min-height:280px;max-height:560px;overflow:auto;background:#0b0b0e;border:1px solid var(--line);
+    border-radius:12px;color:#d8d8de;font:13px/1.65 "JetBrains Mono","Cascadia Code",Consolas,monospace;
+    padding:14px;margin-top:12px;white-space:pre-wrap;word-break:break-all}
+  .hl-key{color:#7ec8ff}.hl-str{color:#a5e8a0}.hl-num{color:#ffb86c}.hl-bool{color:#d3a6ff}
+  .err{display:none;background:rgba(255,80,80,.09);border:1px solid rgba(255,80,80,.35);color:#ff9d9d;
+    border-radius:12px;padding:12px 14px;margin-top:12px;font:12.5px/1.6 Consolas,monospace}
+  .stat{font-size:12px;color:var(--dim);margin-left:auto}
+  .stat b{color:#c9c9d2;font-weight:500}
+  .diffgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .diffgrid h4{font-size:11px;letter-spacing:.18em;color:var(--dim);margin-bottom:4px;font-weight:600}
+  .dl{width:100%;min-height:200px;max-height:480px;overflow:auto;background:#0b0b0e;border:1px solid var(--line);
+    border-radius:12px;padding:10px 0;font:12.5px/1.7 Consolas,monospace;margin-top:12px}
+  .dl .l{padding:0 14px;white-space:pre;color:#8f8f9a}
+  .dl .l del{background:rgba(255,80,80,.16);color:#ff9d9d;text-decoration:none;display:block}
+  .dl .l ins{background:rgba(80,220,120,.14);color:#8fe3a8;text-decoration:none;display:block}
+  .dl .ln{display:inline-block;width:34px;color:#44444e;user-select:none;text-align:right;margin-right:10px}
+  footer{margin-top:26px;font-size:12px;color:#4c4c56;letter-spacing:.1em;text-align:center}
+  .toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%) translateY(80px);background:#fff;color:#0e0e11;
+    font-size:13px;font-weight:600;padding:10px 20px;border-radius:99px;transition:.3s;opacity:0;z-index:9}
+  .toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+  @media(max-width:760px){.diffgrid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><span class="dot"></span> JSON 工具箱</div>
+    <div class="sub">格式化 · 压缩 · 对比差异</div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button class="on" data-t="fmt">格式化</button>
+    <button data-t="mini">压缩</button>
+    <button data-t="diff">对比差异</button>
+  </nav>
+
+  <!-- 格式化 / 压缩 -->
+  <div class="card" id="pane-fmt">
+    <div class="row">
+      <button class="btn acc" id="btn-fmt">格式化 (Ctrl+Enter)</button>
+      <button class="btn" id="btn-sample">示例</button>
+      <button class="btn" id="btn-clear">清空</button>
+      <button class="btn" id="btn-copy">复制结果</button>
+      <span class="stat" id="stat"></span>
+    </div>
+    <textarea id="in" placeholder='粘贴 JSON 到这里，例如 {"name":"time-set"}&#10;&#10;或直接输入不规范的 JSON（比如接口返回、日志片段），点击格式化会自动修正缩进并高亮显示。'></textarea>
+    <div class="err" id="err"></div>
+    <pre id="out" style="display:none"></pre>
+  </div>
+
+  <!-- 对比 -->
+  <div class="card" id="pane-diff" style="display:none">
+    <div class="row">
+      <button class="btn acc" id="btn-diff">开始对比</button>
+      <button class="btn" id="btn-swap">⇄ 交换 A/B</button>
+      <span class="stat" id="stat-diff"></span>
+    </div>
+    <div class="diffgrid">
+      <div>
+        <h4>原 JSON (A)</h4>
+        <textarea id="da" style="min-height:200px" placeholder='{"version":1,"name":"old"}'></textarea>
+      </div>
+      <div>
+        <h4>新 JSON (B)</h4>
+        <textarea id="db" style="min-height:200px" placeholder='{"version":2,"name":"new","extra":true}'></textarea>
+      </div>
+    </div>
+    <div class="dl" id="dl"></div>
+  </div>
+
+  <footer>单个 HTML 文件 · 无框架 · 无外部请求 · 双击即可打开</footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const ta=$('#in'),out=$('#out'),err=$('#err'),stat=$('#stat');
+const toast=$('#toast');let tt;
+function tip(m){toast.textContent=m;toast.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>toast.classList.remove('show'),1600)}
+async function copy(t){try{await navigator.clipboard.writeText(t);tip('已复制到剪贴板')}catch(e){prompt('复制失败，请手动复制：',t)}}
+
+/* ---------- 工具函数 ---------- */
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function hl(json){ /* JSON 语法高亮 */
+  return esc(json).replace(/("(\\u[a-fA-F0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)/g,m=>{
+    let cls='hl-num';
+    if(m[0]==='"')cls=/:$/.test(m)?'hl-key':'hl-str';
+    else if(/true|false|null/.test(m))cls='hl-bool';
+    return `<span class="${cls}">${m}</span>`;
+  });
+}
+function parse(){
+  const raw=ta.value.trim();
+  if(!raw)return null;
+  try{return JSON.parse(raw)}catch(e){
+    const m=/position (\d+)/.exec(e.message);let where='';
+    if(m){const p=+m[1];const before=raw.slice(0,p);const line=before.split('\n').length;
+      const col=p-before.lastIndexOf('\n');where=`（第 ${line} 行，第 ${col} 列附近）`}
+    err.style.display='block';err.textContent='解析失败：'+e.message+where;
+    out.style.display='none';stat.textContent='';return null;
+  }
+}
+function show(o,txt){
+  err.style.display='none';out.style.display='block';
+  out.innerHTML=o==='mini'?esc(txt):hl(txt);
+  stat.innerHTML=`<b>${txt.length}</b> 字符 · <b>${txt.split('\n').length}</b> 行`+(o==='fmt'?` · <b>${countNodes(JSON.parse(txt))}</b> 个节点`:'');
+}
+function countNodes(v){
+  if(v===null||typeof v!=='object')return 1;
+  return 1+Object.values(v).reduce((s,x)=>s+countNodes(x),0);
+}
+
+/* ---------- 格式化 / 压缩 ---------- */
+function run(mode){
+  const v=parse();if(!v)return;
+  const txt=mode==='mini'?JSON.stringify(v):JSON.stringify(v,null,2);
+  show(mode,txt);localStorage.setItem('json_tool_input',ta.value);
+}
+$('#btn-fmt').onclick=()=>run('fmt');
+$('#btn-sample').onclick=()=>{
+  ta.value=`{"site":"front-end-template","year":2026,"tags":["json","tool","vanilla"],
+  "nested":{"enabled":true,"count":42,"ratio":0.618,"nothing":null},
+  "list":[{"id":1,"name":"格式化"},{"id":2,"name":"压缩"},{"id":3,"name":"对比"}]}`;
+  run('fmt');
+};
+$('#btn-clear').onclick=()=>{ta.value='';out.style.display='none';err.style.display='none';stat.textContent='';localStorage.removeItem('json_tool_input')};
+$('#btn-copy').onclick=()=>{if(out.style.display!=='none')copy(out.textContent)};
+ta.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter')run('fmt')});
+ta.addEventListener('input',()=>{if(ta.value)run('fmt')});
+ta.value=localStorage.getItem('json_tool_input')||'';
+if(ta.value)run('fmt');
+
+/* ---------- 对比 ---------- */
+const da=$('#da'),db=$('#db'),dl=$('#dl');
+function norm(v){try{return JSON.stringify(JSON.parse(v),null,2)}catch(e){return v}} /* 先格式化再比，避免缩进差异干扰 */
+function diffLines(a,b){
+  const n=a.length,m=b.length;
+  const dp=Array.from({length:n+1},()=>new Int32Array(m+1));
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)
+    dp[i][j]=a[i]===b[j]?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);
+  const ops=[];let i=0,j=0;
+  while(i<n&&j<m){
+    if(a[i]===b[j]){ops.push({t:'eq',s:a[i]});i++;j++}
+    else if(dp[i+1][j]>=dp[i][j+1]){ops.push({t:'del',s:a[i]});i++}
+    else{ops.push({t:'add',s:b[j]});j++}
+  }
+  while(i<n)ops.push({t:'del',s:a[i++]});
+  while(j<m)ops.push({t:'add',s:b[j++]});
+  return ops;
+}
+$('#btn-diff').onclick=()=>{
+  const a=norm(da.value).split('\n'),b=norm(db.value).split('\n');
+  const ops=diffLines(a,b);
+  let add=0,del=0;
+  dl.innerHTML=ops.map((o,k)=>{
+    if(o.t==='add')add++;if(o.t==='del')del++;
+    const tag=o.t==='eq'?' ':(o.t==='del'?'-':'+');
+    return o.t==='eq'
+      ?`<div class="l"><span class="ln">${k+1}</span>${esc(o.s)}</div>`
+      :`<div class="l"><span class="ln"></span><${o.t==='del'?'del':'ins'}>${tag} ${esc(o.s)}</${o.t==='del'?'del':'ins'}></div>`;
+  }).join('');
+  $('#stat-diff').innerHTML=`新增 <b style="color:#8fe3a8">${add}</b> 行 · 删除 <b style="color:#ff9d9d">${del}</b> 行`;
+};
+$('#btn-swap').onclick=()=>{const t=da.value;da.value=db.value;db.value=t;$('#btn-diff').onclick()};
+
+/* ---------- 切换页签 ---------- */
+$('#tabs').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  $('#pane-fmt').style.display=b.dataset.t==='diff'?'none':'block';
+  $('#pane-diff').style.display=b.dataset.t==='diff'?'block':'none';
+});
+</script>
+</body>
+</html>
